@@ -1,5 +1,5 @@
 [README.md](https://github.com/user-attachments/files/36361489/README.md)
-# Sonic Advance Trilogy Wide
+# Sonic Advance Trilogy Super Widescreen Edition
 
 **Sonic Advance, Sonic Advance 2 and Sonic Advance 3** (Game Boy Advance) on PC in a **426×240 (16:9) view**: wider *and* taller than the GBA's 240×160. It also has **Super forms for every character in every game**, cheats and a game launcher, all in one Windows program.
 
