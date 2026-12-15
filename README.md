@@ -1,5 +1,4 @@
-[README.md](https://github.com/user-attachments/files/36361489/README.md)
-# Sonic Advance Trilogy Super Widescreen Edition
+# Sonic Advance Trilogy Wide
 
 **Sonic Advance, Sonic Advance 2 and Sonic Advance 3** (Game Boy Advance) on PC in a **426×240 (16:9) view**: wider *and* taller than the GBA's 240×160. It also has **Super forms for every character in every game**, cheats and a game launcher, all in one Windows program.
 
@@ -95,7 +94,7 @@ sa3wide [options] [game.gba]
 ```
 
 ### Launcher posters
-The launcher shows `assets/poster1.bmp` to `poster4.bmp` (24-bit BMP, any size, shown at 9:16) for SA1, SA2, SA3 and SP. The release ships simple original title cards. You can replace them with your own pictures.
+The launcher shows `assets/poster1.bmp` to `poster4.bmp` (24-bit BMP, any size, shown at 9:16) for SA1, SA2, SA3 and SP. The Windows release ships the games' cover art. The source repository has plain title cards in their place. You can replace either with your own pictures.
 
 ---
 
@@ -161,6 +160,9 @@ The full history is in [`docs/ADDENDUM.md`](docs/ADDENDUM.md) (build 48 on) and 
 - **Self-check fallbacks:** on 0–5% of frames (act start, death, transitions) a background layer falls back to the ROM's own picture for that frame.
 - **Not tested:**
   - multiplayer
+  - SA1 Cosmic Angel in normal play (only by forcing the level)
+  - SA2 bosses in story mode (only through Boss Time Attack)
+- **The Windows exe hasn't been run by the developer's test setup.** It's cross-built and checked headless on Linux.
 
 ## Credits
 
@@ -174,4 +176,4 @@ This repository doesn't include a licence for its own code yet.
 
 ## Legal
 
-Sonic the Hedgehog, Sonic Advance, Sonic Advance 2 and Sonic Advance 3 are trademarks of SEGA. Game Boy Advance is a trademark of Nintendo. This project is not affiliated with or endorsed by SEGA, Nintendo, SAT-R or the authors of the SP hack, and it contains no ROMs, BIOS, saves or game art.
+Sonic the Hedgehog, Sonic Advance, Sonic Advance 2 and Sonic Advance 3 are trademarks of SEGA. Game Boy Advance is a trademark of Nintendo. This project is not affiliated with or endorsed by SEGA, Nintendo, SAT-R or the authors of the SP hack, and it contains no ROMs, BIOS, saves or art taken from the games. The launcher posters in the Windows release are the games' cover art, © SEGA.
