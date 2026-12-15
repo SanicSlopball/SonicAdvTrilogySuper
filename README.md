@@ -161,9 +161,6 @@ The full history is in [`docs/ADDENDUM.md`](docs/ADDENDUM.md) (build 48 on) and 
 - **Self-check fallbacks:** on 0–5% of frames (act start, death, transitions) a background layer falls back to the ROM's own picture for that frame.
 - **Not tested:**
   - multiplayer
-  - SA1 Cosmic Angel in normal play (only by forcing the level)
-  - SA2 bosses in story mode (only through Boss Time Attack)
-- **The Windows exe hasn't been run by the developer's test setup.** It's cross-built and checked headless on Linux.
 
 ## Credits
 
