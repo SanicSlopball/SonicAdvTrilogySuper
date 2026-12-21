@@ -1,7 +1,7 @@
 [README.md](https://github.com/user-attachments/files/36641216/README.md)
 # Sonic Advance Trilogy Widescreen Super Edition
 
-**Sonic Advance, Sonic Advance 2 and Sonic Advance 3** (Game Boy Advance), plus the **Sonic Advance 2 SP** and **Sonic Advance 3 SP** fan hacks, on PC in a **426×240 (16:9) view**: wider *and* taller than the GBA's 240×160. It also has **Super forms for every character in every game**, cheats, custom controls and a five-game launcher, all in one Windows program. Current build: **59**.
+**Sonic Advance, Sonic Advance 2 and Sonic Advance 3** (Game Boy Advance), plus the **Sonic Advance 2 SP** and **Sonic Advance 3 SP** fan hacks, on Windows PC in a **426×240 (16:9) view**: wider *and* taller than the GBA's 240×160. It also has **Super forms for every character in every game**, cheats, custom controls and a five-game launcher, all in one Windows program. Current build: **59**.
 
 The games run from your own cartridge images on an ARM7TDMI interpreter written for this project. ROM-specific hooks, which find each game by its header and machine-code signatures, widen the camera, the culling and the HUD. A renderer then draws the extra area, using each stage's own background routines (ported from the [SAT-R decompilations](https://github.com/SAT-R)) so the layers scroll exactly as they do on the GBA. Nothing is mirrored, stretched or invented.
 
