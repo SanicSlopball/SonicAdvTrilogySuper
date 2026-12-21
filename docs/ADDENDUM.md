@@ -2,6 +2,73 @@
 
 Older builds are described in `docs/V*.md` (v23-v47). From build 48 on, every build adds one entry here and updates `HANDOFF.md`.
 
+## Build 59: Sonic Advance 2 SP hack as a fifth game (2026-12-21)
+
+**Why:** the user asked for the Sonic Advance 2 SP hack (v1.02) as a fifth game between SA2 and SA3, with every SA2 feature, the same way
+the SA3 SP hack is supported.
+
+**What the hack changes (byte compare against the user's SA2 Europe ROM):** the code is the Europe build at the same addresses. The
+differences are:
+- the header (`A2NE`, title);
+- fifteen 1-byte patches, all of the same kind: `gSpecialRingCount` (0x030054F4) checks go from `cmp r0,#6` to `cmp r0,#4`, so 5 special rings
+  open the special stage instead of 7 (0x0801c838, 0x0801c8c2, 0x0801c972, 0x0801cc2c, 0x0801ce08, 0x0801d9f6, 0x080233d6, 0x08027434,
+  0x0803055c, 0x08030fa4, 0x0803107e, 0x080933f6, 0x0809408c, 0x080940e8), plus `movs r0,#2` -> `#1` at 0x0805c7a4;
+- pointer tables at 0x080d4bfc-0x080d62d8 and 0x080f40e8 repointed into data appended past 16 MB, plus small data edits at 6-12 MB.
+None of the port's fixed SA2 addresses (widescreen hooks, cheats RAM, Super profile, Super art at 0x08135EC4-0x081709A8, bg tables
+0x080d5b20/c62/ca2) is touched. The bg entry points at 0x0801c818/94c/be8/df0 contain one of the ring-count patches.
+
+**What changed**
+- `widescreen.c`: `A2N*` with a size over 16 MB is reported as "Sonic Advance 2 (extended ROM / SP hack)"; `ws_game` stays 2, so every
+  SA2 hook, cheat, the Super profile (P_SA2 / SAR_SA2) and the line programs apply unchanged.
+- `bgprog.c`: the SA2 goal rule (`gSpecialRingCount >= 7`, Leaf Forest's special-ring goal effect) now reads the count from the game's own
+  `cmp r0,#N-1` at 0x0801c838: 7 for retail SA2, 5 for the hack. `SA_RINGREQ_OLD=1` restores the fixed 7.
+- Launcher: fifth slot `LG_SA2SP` between SA2 and SA3 (ids now follow the menu order), `launcher.cfg` gets a `cfg=2` line and old files are
+  migrated (see docs/LAUNCHER.md), five-poster layout. `assets/poster3.bmp` is SA2 SP; the old 3 and 4 are now 4 and 5. Windows package: the
+  games' cover art, with SA2 SP centre-cropped from the user's portrait cover. Source: plain title cards (new green "2 SP" card).
+- `tools/dev/zone_run.py`: game `sa2sp` (roms/sa2sp.gba).
+- `tests/test_launcher.c`: SA2 SP identification, slot, round trip, and the build-58 cfg migration.
+
+**Verified (headless, the user's ROMs; the SA2 SP runs used a copy of the user's SA2 Europe save, since there's no SA2 SP save)**
+- Self-check, every zone and act of SA2 SP (zones 1-7, acts 1-2, 2160 frames each): Leaf Forest through Techno Base give exactly the same totals as
+  SA2 Europe (for example Leaf Forest 2153/2160 on both, with the same 3-frame miss that v58 already has). Egg Utopia: SP 1888 and 1926 of 2040 against
+  Europe's 1947 and 1913. v58 gives exactly the same numbers per ROM, and v58 and v59 frames on SA2 SP are byte-identical (17/17 each act),
+  so the gap is the hack's own gameplay, not this build.
+- Super: `ZR_PATTERN=super SA_CHEATS=9` in Leaf Forest transforms identically on SA2 and SA2 SP (40 Super samples each, gold palette checked
+  in the dumped frames). The cheats use the same RAM (88 rings shown).
+- Identity, v58 against v59: SA1, SA2, SA3 and SA3 SP intro, title and menus are 13/13 pixel-identical.
+- `make test-super-sonic test-cheats test-launcher check-sdl-syntax` pass. `make win` builds `sa3wide.exe`.
+
+**Also in build 59: custom controls (user request)**
+- New `runtime/controls.c/.h` (no SDL, unit-tested): each GBA button has 2 keyboard slots (SDL scancodes) and 2 controller slots (XInput / SDL
+  game controller buttons, stick directions, triggers). The defaults are exactly the build-58 mapping. Saved in `controls.cfg` beside the exe
+  (not shipped; delete it for the defaults) and used by all five games.
+- Launcher: a CONTROLS item under the games (`C` key or controller Y). The screen shows both keyboard and both controller slots per button.
+  Enter / A rebinds (the next key, or the next button / stick direction / trigger), Del / X clears, Esc / B goes back and saves. An input bound
+  to a new button is removed from its old one. Esc, F1, F2, F5, F11 and the Guide button can't be bound. A rebind with no input cancels after 8 s.
+- Keyboard slots show keyboard legends from our own table (`controls_key_label`): A-Z, 0-9, F1-F24, ENTER, SPACE, BACKSPACE, R SHIFT, NUM 1, ;
+  ' , . / and arrow symbols; SDL's name only for keys outside the table. The launcher font gained , ; ' = ` \ * < and four arrow glyphs.
+- `main_sdl.c`: in-game input comes from the bindings. `SA_CONTROLS_OLD=1` restores the fixed build-58 code. Launcher and F1-menu
+  navigation keep their fixed keys (arrows / Enter / D-pad / A), so the menus always work whatever is bound.
+
+**Also in build 59: SA3 / SA3 SP Chao Playground garbage (user report)**
+- Level 11 (zone 2, slot 1: the outdoor Chao Playground with the "ZONE n / CHAO COUNT" sign) had no line program. Its routine
+  `sub_80512F4` pins BG0 (the sign) at (0,-16) and BG3 (the sky) at (0,0); both maps hold art only for what the GBA screen shows.
+  1:1 in the 426x240 view, the 40 lines above the GBA screen showed BG3's junk map rows (the reported garbage), and BG0's 256-px map wrapped
+  into a cut-off second sign at the left.
+- `bgprog.c`: program `sa3_chaopg` for `sub_80512F4` (signature added to `bgprog_sa3sig.h`; at -4 bytes in the SP hack). BG3: fit mode N, like the
+  hubs. BG0 stays on the ROM's registers 1:1 (its digits and gem are sprites placed against it) and gets new fit mode C (`ppu.c`): drawn only
+  inside the GBA screen's 240x160 rectangle. `SA_CHAOPG_OLD=1` = build 58.
+- Verified headless (level forced with SA_POKE after a menu route; the user's SP save, and a copy of it on the Europe ROM since the Europe save
+  didn't extract): the garbage shows on both ROMs before the fix and is gone after. Self-check 60/60 on every room frame (misses only at load and exit).
+  The sign lines up with its sprites, and `SA_CHAOPG_OLD=1` reproduces the old frame byte for byte. SP hubs 1, 3 and 7 and the zone-select room
+  are byte-identical to the build before the fix.
+- `main_headless.c`: `SA_LVLOG=1` now logs SA3/SP's current level too.
+
+**Not verified:** the exe on Windows (launcher drawing checked through the headless launcher renderer only). SA2 SP special stages The controls screen and rebinding on Windows with a real keyboard and XInput pad (unit tests and rendering only).
+The Chao Playground's indoor parts and the Chao map were not visited., bosses,
+endings and its own extras (if the hack adds any); characters other than Sonic in Super on SA2 SP; a real SA2 SP save (a copy of the Europe save was used).
+The 6-12 MB data edits were not identified individually (no port code reads them).
+
 ## Public release preparation (build 58 code, 2026-12-14)
 
 **Why:** first public release (GitHub source + Windows package). No emulation or gameplay code changed.

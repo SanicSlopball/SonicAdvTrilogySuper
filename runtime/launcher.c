@@ -5,7 +5,8 @@
 #include <ctype.h>
 #include <dirent.h>
 
-static const char *FONT_CH = " -:>/[]0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.()+!?_";
+/* build 59: , ; ' = ` \\ * < and four arrows (\x01 left \x02 up \x03 right \x04 down) for the CONTROLS screen's key labels */
+static const char *FONT_CH = " -:>/[]0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.()+!?_,;'=`\\*<\x01\x02\x03\x04";
 static const uint8_t FONT[][5] = {
  {0,0,0,0,0},{8,8,8,8,8},{0,0x36,0x36,0,0},{0x41,0x22,0x14,8,0},{0x20,0x10,8,4,2},{0,0x7F,0x41,0x41,0},{0,0x41,0x41,0x7F,0},
  {0x3E,0x51,0x49,0x45,0x3E},{0,0x42,0x7F,0x40,0},{0x42,0x61,0x51,0x49,0x46},{0x21,0x41,0x45,0x4B,0x31},{0x18,0x14,0x12,0x7F,0x10},
@@ -15,7 +16,9 @@ static const uint8_t FONT[][5] = {
  {0x7F,0x40,0x40,0x40,0x40},{0x7F,2,0x0C,2,0x7F},{0x7F,4,8,0x10,0x7F},{0x3E,0x41,0x41,0x41,0x3E},{0x7F,9,9,9,6},{0x3E,0x41,0x51,0x21,0x5E},
  {0x7F,9,0x19,0x29,0x46},{0x46,0x49,0x49,0x49,0x31},{1,1,0x7F,1,1},{0x3F,0x40,0x40,0x40,0x3F},{0x1F,0x20,0x40,0x20,0x1F},{0x3F,0x40,0x38,0x40,0x3F},
  {0x63,0x14,8,0x14,0x63},{7,8,0x70,8,7},{0x61,0x51,0x49,0x45,0x43},
- {0,0x60,0x60,0,0},{0,0x1C,0x22,0x41,0},{0,0x41,0x22,0x1C,0},{8,8,0x3E,8,8},{0,0,0x5F,0,0},{2,1,0x51,9,6},{0x40,0x40,0x40,0x40,0x40}};
+ {0,0x60,0x60,0,0},{0,0x1C,0x22,0x41,0},{0,0x41,0x22,0x1C,0},{8,8,0x3E,8,8},{0,0,0x5F,0,0},{2,1,0x51,9,6},{0x40,0x40,0x40,0x40,0x40},
+ {0,0x50,0x30,0,0},{0,0x56,0x36,0,0},{0,0,3,0,0},{0x14,0x14,0x14,0x14,0x14},{0,1,2,0,0},{2,4,8,0x10,0x20},{0x14,8,0x3E,8,0x14},{0,8,0x14,0x22,0x41},
+ {8,0x1C,0x2A,8,8},{4,2,0x7F,2,4},{8,8,0x2A,0x1C,8},{0x10,0x20,0x7F,0x20,0x10}};
 
 int ui_text_w(const char *t, int scale) { return (int)strlen(t) * 6 * scale - scale; }
 void ui_text(uint32_t *fb, int W, int H, int x, int y, const char *t, uint32_t col, int scale) {
@@ -30,15 +33,15 @@ void ui_text(uint32_t *fb, int W, int H, int x, int y, const char *t, uint32_t c
 }
 
 void launcher_init(LGame g[LGAMES]) {
-    static const char *N[LGAMES] = {"SONIC ADVANCE", "SONIC ADVANCE 2", "SONIC ADVANCE 3", "SONIC ADVANCE 3 SP"};
-    static const char *S[LGAMES] = {"SUPER FORM + CHEATS", "SUPER FORM + CHEATS", "SUPER FORM + CHEATS", "SA3 HACK  SUPER FORM + CHEATS"};
+    static const char *N[LGAMES] = {"SONIC ADVANCE", "SONIC ADVANCE 2", "SONIC ADVANCE 2 SP", "SONIC ADVANCE 3", "SONIC ADVANCE 3 SP"};
+    static const char *S[LGAMES] = {"SUPER FORM + CHEATS", "SUPER FORM + CHEATS", "SA2 HACK  SUPER FORM + CHEATS", "SUPER FORM + CHEATS", "SA3 HACK  SUPER FORM + CHEATS"};
     for (int i = 0; i < LGAMES; i++) { g[i].name = N[i]; g[i].sub = S[i]; g[i].path[0] = 0; g[i].found = 0; }
 }
 
 int launcher_identify(const unsigned char *h, long size) {
     if (size < 0xB0 || size > 0x02000000) return 0;
     if (!memcmp(h + 0xAC, "ASO", 3)) return LG_SA1;
-    if (!memcmp(h + 0xAC, "A2N", 3)) return LG_SA2;
+    if (!memcmp(h + 0xAC, "A2N", 3)) return size > 0x01000000 ? LG_SA2SP : LG_SA2;  /* same rule as ws_select_rom */
     if (!memcmp(h + 0xAC, "B3S", 3)) return size > 0x01000000 ? LG_SP : LG_SA3;     /* same rule as ws_select_rom */
     return 0;
 }
@@ -68,16 +71,23 @@ void launcher_verify(LGame g[LGAMES]) {
 }
 int launcher_cfg_load(LGame g[LGAMES], int *last, const char *cfg) {
     FILE *f = fopen(cfg, "r"); if (!f) return 0; char ln[LPATH + 16];
+    char rp[LGAMES][LPATH]; int has[LGAMES] = {0}, v2 = 0, lv = -1;
     while (fgets(ln, sizeof ln, f)) {
         ln[strcspn(ln, "\r\n")] = 0;
-        if (!strncmp(ln, "last=", 5)) { int v = atoi(ln + 5); if (v >= 0 && v < LGAMES && last) *last = v; }
-        else if (!strncmp(ln, "rom", 3) && ln[3] >= '1' && ln[3] <= '0' + LGAMES && ln[4] == '=') { int i = ln[3] - '1'; snprintf(g[i].path, LPATH, "%s", ln + 5); g[i].found = g[i].path[0] != 0; }
+        if (!strcmp(ln, "cfg=2")) v2 = 1;
+        else if (!strncmp(ln, "last=", 5)) lv = atoi(ln + 5);
+        else if (!strncmp(ln, "rom", 3) && ln[3] >= '1' && ln[3] <= '0' + LGAMES && ln[4] == '=') { int i = ln[3] - '1'; snprintf(rp[i], LPATH, "%.*s", LPATH - 1, ln + 5); has[i] = 1; }
     }
-    fclose(f); return 1;
+    fclose(f);
+    /* build 58 and older: rom1..4 = SA1, SA2, SA3, SA3 SP (no SA2 SP slot) */
+    static const int OLD[LGAMES] = { 0, 1, 3, 4, -1 };
+    for (int i = 0; i < LGAMES; i++) if (has[i]) { int j = v2 ? i : OLD[i]; if (j < 0) continue; snprintf(g[j].path, LPATH, "%s", rp[i]); g[j].found = g[j].path[0] != 0; }
+    if (lv >= 0 && lv < LGAMES && last) { int j = v2 ? lv : OLD[lv]; if (j >= 0) *last = j; }
+    return 1;
 }
 int launcher_cfg_save(const LGame g[LGAMES], int last, const char *cfg) {
     FILE *f = fopen(cfg, "w"); if (!f) return 0;
-    fprintf(f, "last=%d\n", last); for (int i = 0; i < LGAMES; i++) if (g[i].path[0]) fprintf(f, "rom%d=%s\n", i + 1, g[i].path);
+    fprintf(f, "cfg=2\nlast=%d\n", last); for (int i = 0; i < LGAMES; i++) if (g[i].path[0]) fprintf(f, "rom%d=%s\n", i + 1, g[i].path);
     fclose(f); return 1;
 }
 int launcher_next_ready(const LGame g[LGAMES], int from, int dir) {
@@ -91,8 +101,8 @@ static uint32_t mix(uint32_t a, uint32_t b, int t, int d) {            /* t/d bl
 static void rect(uint32_t *fb, int W, int H, int x, int y, int w, int h, uint32_t c) {
     for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) if (i >= 0 && i < W && j >= 0 && j < H) fb[j * W + i] = c;
 }
-/* ---- posters: assets/poster1..4.bmp (24-bit, any size), box-filtered to PW x PH once at load ---- */
-enum { PW = 58, PH = 103 };                                            /* 9:16 */
+/* ---- posters: assets/poster1..5.bmp (24-bit, any size), box-filtered to PW x PH once at load ---- */
+enum { PW = 50, PH = 89 };                                             /* 9:16; build 59: 5 posters (was 58x103 for 4) */
 static uint32_t s_poster[LGAMES][PW * PH]; static int s_poster_ok[LGAMES];
 static int load_bmp_to(const char *path, uint32_t *out) {
     FILE *f = fopen(path, "rb"); if (!f) return 0;
@@ -129,18 +139,18 @@ void launcher_draw(uint32_t *fb, int W, int H, const LGame g[LGAMES], int sel, u
     ui_text(fb, W, H, (W - ui_text_w(t1, sc)) / 2 + 1, 11, t1, 0xFF05102Cu, sc);
     ui_text(fb, W, H, (W - ui_text_w(t1, sc)) / 2, 10, t1, 0xFFFFD040u, sc);
     const char *t2 = "WIDESCREEN EDITION"; ui_text(fb, W, H, (W - ui_text_w(t2, 1)) / 2, 30, t2, 0xFFBFD8FFu, 1);
-    /* left: compact tab column; right: four 9:16 posters */
-    int rx = 10, rw = 150, rh = 30, ry = 56, gap = 6;
-    int pgap = 6, pxs = rx + rw + 18, py = ry;
+    /* left: compact tab column; right: five 9:16 posters (build 59: rows 26 px, was 30 for four games) */
+    int rx = 10, rw = 132, rh = 25, ry = 49, gap = 5;
+    int pgap = 5, pxs = rx + rw + 14, py = ry;
     int pw_total = LGAMES * PW + (LGAMES - 1) * pgap; if (pxs + pw_total > W - 6) pxs = W - 6 - pw_total;
     for (int i = 0; i < LGAMES; i++) {
-        int y = ry + i * (rh + gap), on = (i == sel), ok = g[i].found;
+        int y = ry + i * (rh + gap), on = (i == sel), ok = g[i].found;   /* sel == LGAMES: the CONTROLS item (build 59) */
         rect(fb, W, H, rx - 2, y - 2, rw + 4, rh + 4, on ? mix(0xFFFFD040, 0xFFFFFFFF, (frame >> 2) % 16 < 8 ? (frame >> 2) % 8 : 15 - (frame >> 2) % 16, 16) : 0xFF0A1535);
         rect(fb, W, H, rx, y, rw, rh, on ? 0xFF16306Eu : 0xFF0F2150u);
         uint32_t nc = ok ? (on ? 0xFFFFFFFFu : 0xFFD8E4FFu) : 0xFF7F8AA8u;
-        ui_text(fb, W, H, rx + 8, y + 5, g[i].name, nc, 1); ui_text(fb, W, H, rx + 9, y + 5, g[i].name, nc, 1);   /* 1px-bold */
-        ui_text(fb, W, H, rx + 8, y + 17, ok ? "READY" : "NO ROM FOUND", ok ? 0xFF60FF60u : 0xFFFF6060u, 1);
-        if (on) ui_text(fb, W, H, rx + rw - 12, y + 11, ">", 0xFFFFD040u, 1);
+        ui_text(fb, W, H, rx + 7, y + 4, g[i].name, nc, 1); ui_text(fb, W, H, rx + 8, y + 4, g[i].name, nc, 1);   /* 1px-bold */
+        ui_text(fb, W, H, rx + 7, y + 14, ok ? "READY" : "NO ROM FOUND", ok ? 0xFF60FF60u : 0xFFFF6060u, 1);
+        if (on) ui_text(fb, W, H, rx + rw - 8, y + 14, ">", 0xFFFFD040u, 1);
     }
     for (int i = 0; i < LGAMES; i++) {
         int x = pxs + i * (PW + pgap), on = (i == sel), ok = g[i].found;
@@ -154,9 +164,17 @@ void launcher_draw(uint32_t *fb, int W, int H, const LGame g[LGAMES], int sel, u
         } else { rect(fb, W, H, x, py, PW, PH, 0xFF16306Eu); ui_text(fb, W, H, x + 4, py + PH / 2 - 3, "NO ART", 0xFF8FB4F0u, 1); }
         if (!ok) { const char *m = "MISSING"; ui_text(fb, W, H, x + (PW - ui_text_w(m, 1)) / 2, py + PH - 12, m, 0xFFFF6060u, 1); }
     }
-    { const char *sub = "SUPER FORM + CHEATS"; ui_text(fb, W, H, pxs, py + PH + 8, g[sel].name, 0xFFFFFFFFu, 1); ui_text(fb, W, H, pxs, py + PH + 18, sub, 0xFF8FB4F0u, 1); }
-    if (msg && *msg) ui_text(fb, W, H, rx, ry + LGAMES * (rh + gap) + 2, msg, 0xFFFFE080u, 1);
-    const char *h1 = "UP/DOWN SELECT  ENTER PLAY  F5 RESCAN  F11 FULLSCREEN  ESC QUIT";
+    if (sel >= 0 && sel < LGAMES) { const char *sub = "SUPER FORM + CHEATS"; ui_text(fb, W, H, pxs, py + PH + 8, g[sel].name, 0xFFFFFFFFu, 1); ui_text(fb, W, H, pxs, py + PH + 18, sub, 0xFF8FB4F0u, 1); }
+    else { ui_text(fb, W, H, pxs, py + PH + 8, "CONTROLS", 0xFFFFFFFFu, 1); ui_text(fb, W, H, pxs, py + PH + 18, "KEYBOARD + CONTROLLER, ALL FIVE GAMES", 0xFF8FB4F0u, 1); }
+    {   /* build 59: CONTROLS item under the game tabs */
+        int y = ry + LGAMES * (rh + gap), on = sel == LGAMES, ch = 11;
+        rect(fb, W, H, rx - 2, y - 2, rw + 4, ch + 4, on ? mix(0xFFFFD040, 0xFFFFFFFF, (frame >> 2) % 16 < 8 ? (frame >> 2) % 8 : 15 - (frame >> 2) % 16, 16) : 0xFF0A1535);
+        rect(fb, W, H, rx, y, rw, ch, on ? 0xFF16306Eu : 0xFF0F2150u);
+        ui_text(fb, W, H, rx + 7, y + 2, "CONTROLS  (C)", on ? 0xFFFFFFFFu : 0xFFD8E4FFu, 1);
+        if (on) ui_text(fb, W, H, rx + rw - 8, y + 2, ">", 0xFFFFD040u, 1);
+    }
+    if (msg && *msg) ui_text(fb, W, H, pxs, py + PH + 32, msg, 0xFFFFE080u, 1);
+    const char *h1 = "UP/DOWN SELECT  ENTER PLAY  C CONTROLS  F5 RESCAN  F11 FULL  ESC QUIT";
     const char *h2 = "DROP A .GBA ON THIS WINDOW TO ADD IT   F2 IN GAME: BACK HERE";
     ui_text(fb, W, H, (W - ui_text_w(h1, 1)) / 2, H - 22, h1, 0xFFBFD8FFu, 1);
     ui_text(fb, W, H, (W - ui_text_w(h2, 1)) / 2, H - 12, h2, 0xFF8FB4F0u, 1);

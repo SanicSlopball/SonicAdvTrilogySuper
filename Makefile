@@ -4,7 +4,7 @@ CC      ?= gcc
 CFLAGS  ?= -O2 -w -Iruntime -DHAVE_APU
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS   := $(shell sdl2-config --libs)
-SRC := runtime/gba.c runtime/cpu.c runtime/mem.c runtime/bios.c runtime/ppu.c runtime/apu.c runtime/widescreen.c runtime/cheats.c runtime/super_sonic.c runtime/launcher.c runtime/stubs.c runtime/bgprog.c
+SRC := runtime/gba.c runtime/cpu.c runtime/mem.c runtime/bios.c runtime/ppu.c runtime/apu.c runtime/widescreen.c runtime/cheats.c runtime/super_sonic.c runtime/launcher.c runtime/controls.c runtime/stubs.c runtime/bgprog.c
 ifeq ($(OS),Windows_NT)
   EXE := sa3wide.exe
 else
@@ -28,6 +28,11 @@ test-cheats:
 	$(CC) -O2 -Iruntime -o /tmp/sa1-cheats-test tests/test_cheats.c runtime/cheats.c
 	/tmp/sa1-cheats-test
 .PHONY: test-cheats
+
+test-controls:
+	$(CC) -O2 -Iruntime -o /tmp/controls-test tests/test_controls.c runtime/controls.c runtime/launcher.c
+	/tmp/controls-test /tmp/controls.ppm
+.PHONY: test-controls
 
 test-launcher:
 	$(CC) -O2 -Iruntime -o /tmp/launcher-test tests/test_launcher.c runtime/launcher.c

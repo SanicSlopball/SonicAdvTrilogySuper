@@ -1,4 +1,4 @@
-Dev scripts (src zip only). Run from the source folder after `make headless`; ROMs as roms/sa1.gba, sa2.gba, sa3.gba, sp.gba with
+Dev scripts (src zip only). Run from the source folder after `make headless`; ROMs as roms/sa1.gba, sa2.gba, sa2sp.gba, sa3.gba, sp.gba with
 their .gba.sav (or SA_ROMS=<dir>).
   zone_run.py HL GAME ZONE ACT OUTDIR [frames] [every] [offset]   Time Attack run of one act, dumps frames (PPM) + stderr
   scan.py HL GAME OUTDIR ZONES ACTS [frames] [every]               every listed act: montage + self-check summary (J=parallel jobs)

@@ -19,7 +19,7 @@ The games run from your own cartridge images on an ARM7TDMI interpreter written 
   - once at the full 426×240 view, as the decompilations' widescreen build does
   
   Parallax bands, HBlank effects, searchlight beams, SA3's water sway and full-screen windows all extend correctly.
-- **Covers all three games and the SP hack:** every zone and act, the boss acts, SA3's hubs, Chaos Angel and the bonus stages.
+- **Covers all three games and both SP hacks:** every zone and act, the boss acts, SA3's hubs, Chaos Angel and the bonus stages.
 - **Special views stay native:** boss fights where the game zooms in, the final stages, special stages, menus, cutscenes, endings and credits show the original 240×160 picture, centred and scaled.
 - **Two places use scaled art**, because their art ends before 240 lines. Each is documented and can be switched back:
   - SA1 Angel Island and SA3 Sunset Hill: scaled uniformly from the GBA's own picture
@@ -42,10 +42,11 @@ The games run from your own cartridge images on an ARM7TDMI interpreter written 
 - **Unlimited rings, unlimited lives, all Chaos Emeralds and Super forms**, in every game. Cheats are off by default.
 
 ### Launcher and PC features
-- **One program for all four games.** The launcher finds each ROM beside the exe, in its `roms/` folder or in the current folder. Each one is identified by its header, so file names don't matter.
+- **One program for all five games** (SA1, SA2, the SA2 SP hack, SA3 and the SA3 SP hack). The launcher finds each ROM beside the exe, in its `roms/` folder or in the current folder. Each one is identified by its header, so file names don't matter.
 - **Drag a `.gba` onto the launcher** to add a ROM stored elsewhere. Paths and the last game played are remembered in `launcher.cfg`.
 - **F2 in a game returns to the launcher.** The game saves first.
 - **Saves** are `<rom file>.sav` next to each ROM. ROMs are never modified.
+- **Custom controls:** the launcher's CONTROLS screen (`C`, or Y on a controller) rebinds every GBA button, with two keyboard keys and two controller inputs each (buttons, stick directions, triggers). The bindings apply to all five games and are saved in `controls.cfg`. Delete that file to get the defaults back.
 - **Keyboard and gamepad**, fullscreen (F11), vsync, nearest or linear scaling, a 60 FPS lock, and audio rewritten to match mGBA's behaviour.
 
 ---
@@ -65,6 +66,8 @@ The games run from your own cartridge images on an ARM7TDMI interpreter written 
 If you upgrade, extract a new release over your folder. Your ROMs, saves and `launcher.cfg` aren't in the zip, so they're kept.
 
 ## Controls
+
+These are the defaults. Change them in the launcher's CONTROLS screen (`C` key or Y on a controller). The new bindings apply to all five games.
 
 | GBA | Keyboard | Gamepad |
 |---|---|---|
@@ -94,7 +97,7 @@ sa3wide [options] [game.gba]
 ```
 
 ### Launcher posters
-The launcher shows `assets/poster1.bmp` to `poster4.bmp` (24-bit BMP, any size, shown at 9:16) for SA1, SA2, SA3 and SP. The Windows release ships the games' cover art. The source repository has plain title cards in their place. You can replace either with your own pictures.
+The launcher shows `assets/poster1.bmp` to `poster5.bmp` (24-bit BMP, any size, shown at 9:16) for SA1, SA2, SA2 SP, SA3 and SA3 SP. The Windows release ships the games' cover art. The source repository has plain title cards in their place. You can replace either with your own pictures.
 
 ---
 
@@ -139,6 +142,7 @@ make test-super-sonic test-cheats test-launcher check-sdl-syntax
 
 | Build | Change |
 |---|---|
+| 59 | Sonic Advance 2 SP hack as a fifth game (every SA2 feature); custom keyboard and controller bindings for all games (launcher CONTROLS); SA3/SP Chao Playground garbage above the room fixed |
 | 58 | Super Tails, Knuckles, Amy and Cream pulse once a second between a mid and a bright tone |
 | 57 | Tunnel covers and big foreground objects drawn in place at full width; enemies near the edges no longer jump to the corners |
 | 56 | Backgrounds hold still and stay correct while paused; Super Sonic's eyes red in every animation (SA2/SA3/SP) |

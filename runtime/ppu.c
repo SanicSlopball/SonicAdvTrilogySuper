@@ -448,7 +448,7 @@ static inline uint16_t blend(uint16_t a, uint16_t b, int ea, int eb) {
 
 /* v48: layers whose scroll for the current canvas line comes from a background line program (bgprog.c). Such a layer is drawn
  * 1:1 from its own registers on every canvas line: no mirroring, no reflecting, no edge rows, no zoom. */
-static unsigned bgp_line_mask, bgp_zoom_mask, bgp_nzoom_mask; static int zoom_H = 240;
+static unsigned bgp_line_mask, bgp_zoom_mask, bgp_nzoom_mask, bgp_nclip_mask; static int zoom_H = 240;
 /* v48: window "beams". A window whose left / right edge moves along a straight line from native line to line (SA1 Secret Base and
  * SA2 Ice Paradise searchlights: triangles written to WINxH per line) is continued along the same rays into the extra lines and
  * past the native left / right border, instead of repeating the edge line as a rectangle. Fitted per frame from the lines the
@@ -510,6 +510,11 @@ static void render_line_now(GBA *g, int y) {
     default: en[0] = en[1] = en[3] = 0; if (en[2]) render_bitmap_bg(g, mode, W, x0); break;
     }
     int obj_en = (dc >> 12) & 1;
+    /* build 59, fit mode C: a layer that only holds what the GBA screen shows (SA3 Chao Playground sign) is drawn 1:1, inside the
+       GBA screen's 240x160 rectangle only, so its 256-px map doesn't wrap into a second copy (bgprog_nclip, SA_CHAOPG_OLD=1) */
+    if (bgp_nclip_mask) for (int b = 0; b < 4; b++) if (en[b] && (bgp_nclip_mask & (1u << b))) {
+        if (g->ly < 0 || g->ly >= 160) for (int i = 0; i < W; i++) bgline[b][i] = TRANSP;
+        else for (int i = 0; i < W; i++) if (i < x0 || i >= x0 + 240) bgline[b][i] = TRANSP; }
     if (obj_en) render_objs(g, W, x0, mode); else { memset(objbuf, 0, sizeof(ObjPix) * W); memset(objwin, 0, W); }
 
     /* windows */
@@ -752,7 +757,7 @@ static void compose(GBA *g) {
     static uint8_t io_save[SNAP_IO], pram_save[0x400]; uint32_t ref_save[2][2]; int vc = g->vcount;
     memcpy(io_save, g->io, SNAP_IO); memcpy(pram_save, g->pram, 0x400); memcpy(ref_save, g->bg_ref, sizeof ref_save);
     unsigned pmask = g->ws_act ? bgprog_frame(g, Ltop, Lbot) : 0; bgp_zoom_mask = pmask ? bgprog_zoom() : 0; zoom_top = -Ltop; zoom_H = Lbot - Ltop;
-    bgp_nzoom_mask = (g->ws_act && act) ? bgprog_nzoom(g) : 0; nzoom_top = -Ltop;
+    bgp_nzoom_mask = (g->ws_act && act) ? bgprog_nzoom(g) : 0; nzoom_top = -Ltop; bgp_nclip_mask = (g->ws_act && act) ? bgprog_nclip(g) : 0;
     fit_windows(g);
     { static long wd2 = -2; if (wd2 == -2) wd2 = getenv("SA_WINDUMP") ? atol(getenv("SA_WINDUMP")) : -1; if (wd2 >= 0 && (long)g->frame_count == wd2) for (int w = 0; w < 2; w++) fprintf(stderr, "WFIT %d ok=%d lf=%d rf=%d exact=%d L: %.2f%+.4fy R: %.2f%+.4fy\n", w, wfit[w].ok, wfit[w].lf, wfit[w].rf, wfit[w].exact, wfit[w].al, wfit[w].bl, wfit[w].ar, wfit[w].br); }
     int wrel = 0; const uint8_t *wbg = NULL, *wobj = NULL; int wtop = act && !SA_ENV_FLAG("SA_WATERTOP_OLD") && bgprog_water_top(g, &wrel, &wbg, &wobj);
@@ -772,7 +777,7 @@ static void compose(GBA *g) {
         bgp_line_mask = pmask ? bgprog_line(g, L) : 0;
         render_line_now(g, L);
     }
-    bgp_line_mask = 0; bgp_zoom_mask = 0; bgp_nzoom_mask = 0; wfit_on = 0;
+    bgp_line_mask = 0; bgp_zoom_mask = 0; bgp_nzoom_mask = 0; bgp_nclip_mask = 0; wfit_on = 0;
     memcpy(g->io, io_save, SNAP_IO); memcpy(g->pram, pram_save, 0x400); memcpy(g->bg_ref, ref_save, sizeof ref_save); g->vcount = vc;
 }
 void ppu_frame_end(GBA *g) {

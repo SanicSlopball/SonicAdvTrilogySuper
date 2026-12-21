@@ -150,7 +150,7 @@ int ws_select_rom(const uint8_t *rom, uint32_t size) {
     char code[5] = {0}; if (size > 0xB0) memcpy(code, rom + 0xAC, 4);
     memset(ws_hookmap, 0, sizeof ws_hookmap); nsites = 0; ws_game = 0;
     if (!strncmp(code, "ASO", 3)) { ws_game = 1; ws_game_name = "Sonic Advance"; }
-    else if (!strncmp(code, "A2N", 3)) { ws_game = 2; ws_game_name = "Sonic Advance 2"; }
+    else if (!strncmp(code, "A2N", 3)) { ws_game = 2; ws_game_name = size > 0x01000000u ? "Sonic Advance 2 (extended ROM / SP hack)" : "Sonic Advance 2"; }   /* SP hack: same Europe code at the same addresses (build 59) */
     else if (!strncmp(code, "B3S", 3)) { ws_game = 3; ws_game_name = size > 0x01000000u ? "Sonic Advance 3 (extended ROM / SP hack)" : "Sonic Advance 3"; }
     else { ws_game_name = "unrecognised ROM"; return 0; }
     /* all three games share the layer copy-queue code; sites are found by Thumb machine code, so region/revision shifts don't matter */

@@ -8,9 +8,9 @@ hl, game, z, a, out = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4
 extra = int(sys.argv[6]) if len(sys.argv) > 6 else 2400
 every = int(sys.argv[7]) if len(sys.argv) > 7 else 20
 fromoff = int(sys.argv[8]) if len(sys.argv) > 8 else 450
-roms = os.environ.get("SA_ROMS", "roms")   # folder with sa1.gba sa2.gba sa3.gba sp.gba (+ .gba.sav)
-rom = {"sa1": "sa1", "sa2": "sa2", "sa3": "sa3", "sp": "sp"}[game]
-g = "sa3" if game == "sp" else game
+roms = os.environ.get("SA_ROMS", "roms")   # folder with sa1.gba sa2.gba sa2sp.gba sa3.gba sp.gba (+ .gba.sav)
+rom = {"sa1": "sa1", "sa2": "sa2", "sa2sp": "sa2sp", "sa3": "sa3", "sp": "sp"}[game]   # build 59: sa2sp = Sonic Advance 2 SP hack
+g = {"sp": "sa3", "sa2sp": "sa2"}.get(game, game)
 def tap(t, k): return [(t, k), (t + 4, 0)]
 def script(z, a):
     ev = []

@@ -2,6 +2,7 @@
 #include "gba.h"
 #include <SDL.h>
 #include "launcher.h"
+#include "controls.h"
 #ifdef _WIN32
 #include <process.h>
 #define SA_EXECV(p, a) _execvp(p, (const char *const *)(a))
@@ -47,7 +48,8 @@ static void usage(const char *p) {
         "  --save FILE        save file (default <rom>.sav)\n"
         "  --trace-super-audio  log instruction sites reading Super player itemEffect\n"
         "  --perf             print frame-time / audio-buffer statistics every 2 seconds (to the console)\n"
-        "keys: arrows, X=A, Z=B, A=L, S=R, Enter=Start, RShift/Backspace=Select, F11=fullscreen, F2=back to launcher, Esc=quit\n", p);
+        "default keys: arrows, X=A, Z=B, A=L, S=R, Enter=Start, RShift/Backspace=Select (rebind: launcher CONTROLS, saved in controls.cfg);\n"
+        "F1=menu, F11=fullscreen, F2=back to launcher, Esc=quit\n", p);
 }
 
 static SDL_AudioDeviceID adev;
@@ -70,6 +72,71 @@ static void launcher_scan_all(LGame g[LGAMES]) {
     char *b = SDL_GetBasePath(), d[LPATH]; const char *dirs[2] = { b ? b : "./", "./" };
     for (int k = 0; k < 2; k++) { launcher_scan(g, dirs[k]); snprintf(d, sizeof d, "%sroms", dirs[k]); launcher_scan(g, d); }
     if (b) SDL_free(b);
+}
+
+/* ---- build 59: custom controls (runtime/controls.c), saved in controls.cfg beside the program, used by all five games ---- */
+static Controls g_ctl;
+static void controls_cfg_file(char *out) { char *b = SDL_GetBasePath(); snprintf(out, LPATH, "%scontrols.cfg", b ? b : "./"); if (b) SDL_free(b); }
+static int sdl_key_down(void *ud, int sc) { (void)ud; int n = 0; const Uint8 *k = SDL_GetKeyboardState(&n); return sc >= 0 && sc < n && k[sc]; }
+static int sdl_pad_down(void *ud, int code) {
+    SDL_GameController *pad = (SDL_GameController *)ud; if (!pad) return 0;
+    if (!PAD_IS_AXIS(code)) return SDL_GameControllerGetButton(pad, (SDL_GameControllerButton)code) != 0;
+    int ax = (code - 32) >> 1, neg = (code - 32) & 1, v = SDL_GameControllerGetAxis(pad, (SDL_GameControllerAxis)ax);
+    return neg ? v < -PAD_AXIS_THRESHOLD : v > PAD_AXIS_THRESHOLD;
+}
+static const char *sdl_key_name(int sc) { const char *n = SDL_GetScancodeName((SDL_Scancode)sc); return n && *n ? n : "?"; }
+/* the CONTROLS screen; returns when the player backs out (bindings saved) */
+static void controls_screen(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *fb, int LW, int LH, SDL_GameController **pad, int *fullscreen, int *quit) {
+    char path[LPATH]; controls_cfg_file(path);
+    ControlsUI ui; memset(&ui, 0, sizeof ui); Uint32 wait_t = 0; unsigned frame = 0; int done = 0, changed = 0;
+    while (!done && !*quit) {
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_QUIT) { *quit = 1; break; }
+            if (e.type == SDL_CONTROLLERDEVICEADDED && !*pad) { *pad = SDL_GameControllerOpen(e.cdevice.which); continue; }
+            if (ui.waiting) {
+                int b = ui.row, slot = ui.col & 1, padcol = ui.col >= 2;
+                if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+                    int sc = e.key.keysym.scancode;
+                    if (sc == SDL_SCANCODE_ESCAPE) { ui.waiting = 0; snprintf(ui.note, sizeof ui.note, "CANCELLED"); }
+                    else if (!padcol) { if (controls_bind(&g_ctl, 0, b, slot, sc)) { ui.waiting = 0; changed = 1; ui.note[0] = 0; } else snprintf(ui.note, sizeof ui.note, "THAT KEY IS RESERVED"); }
+                } else if (padcol && e.type == SDL_CONTROLLERBUTTONDOWN) {
+                    if (controls_bind(&g_ctl, 1, b, slot, e.cbutton.button)) { ui.waiting = 0; changed = 1; ui.note[0] = 0; } else snprintf(ui.note, sizeof ui.note, "THAT BUTTON IS RESERVED");
+                } else if (padcol && e.type == SDL_CONTROLLERAXISMOTION && (e.caxis.value > 20000 || (e.caxis.value < -20000 && e.caxis.axis < SDL_CONTROLLER_AXIS_TRIGGERLEFT))) {
+                    if (controls_bind(&g_ctl, 1, b, slot, PAD_AXIS(e.caxis.axis, e.caxis.value < 0))) { ui.waiting = 0; changed = 1; ui.note[0] = 0; }
+                }
+                continue;
+            }
+            int mv = 0, mh = 0, act = 0, clr = 0, back = 0;
+            if (e.type == SDL_KEYDOWN) {
+                SDL_Keycode k = e.key.keysym.sym;
+                if (k == SDLK_UP) mv = -1; else if (k == SDLK_DOWN) mv = 1; else if (k == SDLK_LEFT) mh = -1; else if (k == SDLK_RIGHT) mh = 1;
+                else if (!e.key.repeat && (k == SDLK_RETURN || k == SDLK_KP_ENTER)) act = 1;
+                else if (!e.key.repeat && k == SDLK_DELETE) clr = 1;
+                else if (!e.key.repeat && k == SDLK_ESCAPE) back = 1;
+                else if (!e.key.repeat && k == SDLK_F11) { *fullscreen = !*fullscreen; SDL_SetWindowFullscreen(win, *fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
+            } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+                int bt = e.cbutton.button;
+                if (bt == SDL_CONTROLLER_BUTTON_DPAD_UP) mv = -1; else if (bt == SDL_CONTROLLER_BUTTON_DPAD_DOWN) mv = 1;
+                else if (bt == SDL_CONTROLLER_BUTTON_DPAD_LEFT) mh = -1; else if (bt == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) mh = 1;
+                else if (bt == SDL_CONTROLLER_BUTTON_A) act = 1; else if (bt == SDL_CONTROLLER_BUTTON_X) clr = 1; else if (bt == SDL_CONTROLLER_BUTTON_B) back = 1;
+            }
+            if (mv) { ui.row = (ui.row + mv + CR_ROWS) % CR_ROWS; ui.note[0] = 0; }
+            if (mh) { ui.col = (ui.col + mh + 4) % 4; ui.note[0] = 0; }
+            if (clr && ui.row < CB_N) { controls_clear(&g_ctl, ui.col >= 2, ui.row, ui.col & 1); changed = 1; }
+            if (act) {
+                if (ui.row < CB_N) { ui.waiting = 1; wait_t = SDL_GetTicks(); ui.note[0] = 0; }
+                else if (ui.row == CR_DEFAULTS) { controls_defaults(&g_ctl); changed = 1; snprintf(ui.note, sizeof ui.note, "DEFAULTS RESTORED"); }
+                else back = 1;
+            }
+            if (back) done = 1;
+        }
+        if (ui.waiting && SDL_GetTicks() - wait_t > 8000) { ui.waiting = 0; snprintf(ui.note, sizeof ui.note, "NO INPUT - CANCELLED"); }
+        controls_draw(fb, LW, LH, &g_ctl, &ui, frame++, sdl_key_name);
+        SDL_UpdateTexture(tex, NULL, fb, LW * 4); SDL_RenderClear(ren); SDL_RenderCopy(ren, tex, NULL, NULL); SDL_RenderPresent(ren);
+        SDL_Delay(8);
+    }
+    if (changed) controls_save(&g_ctl, path);
 }
 /* returns the chosen ROM path (inside g) or NULL when the user quits */
 static const char *launcher_screen(LGame g[LGAMES], int *fullscreen, int scale) {
@@ -97,6 +164,7 @@ static const char *launcher_screen(LGame g[LGAMES], int *fullscreen, int scale) 
                 if (k == SDLK_ESCAPE) quit = 1;
                 else if (k == SDLK_UP) mv = -1; else if (k == SDLK_DOWN) mv = 1;
                 else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_x || k == SDLK_SPACE) act = 1;
+                else if (k == SDLK_c) { sel = LGAMES; act = 1; }                          /* build 59: CONTROLS */
                 else if (k == SDLK_F5) { launcher_verify(g); launcher_scan_all(g); snprintf(msg, sizeof msg, "RESCANNED"); }
                 else if (k == SDLK_F11) { *fullscreen = !*fullscreen; SDL_SetWindowFullscreen(win, *fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
             } else if (e.type == SDL_DROPFILE) {
@@ -106,9 +174,11 @@ static const char *launcher_screen(LGame g[LGAMES], int *fullscreen, int scale) 
             } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
                 if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_UP) mv = -1; else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_DOWN) mv = 1;
                 else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_START) act = 1;
+                else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_Y) { sel = LGAMES; act = 1; }
             } else if (e.type == SDL_CONTROLLERDEVICEADDED && !pad) pad = SDL_GameControllerOpen(e.cdevice.which);
         }
-        if (mv) { sel = (sel + mv + LGAMES) % LGAMES; msg[0] = 0; }
+        if (mv) { sel = (sel + mv + LGAMES + 1) % (LGAMES + 1); msg[0] = 0; }      /* LGAMES = the CONTROLS item */
+        if (act && sel == LGAMES) { controls_screen(win, ren, tex, fb, LW, LH, &pad, fullscreen, &quit); snprintf(msg, sizeof msg, "CONTROLS SAVED FOR ALL GAMES"); act = 0; }
         if (act) { if (g[sel].found) pick = sel; else snprintf(msg, sizeof msg, "NO ROM FOR %s - DROP ONE ON THIS WINDOW", g[sel].name); }
         launcher_draw(fb, LW, LH, g, sel, frame++, msg);
         SDL_UpdateTexture(tex, NULL, fb, LW * 4); SDL_RenderClear(ren); SDL_RenderCopy(ren, tex, NULL, NULL); SDL_RenderPresent(ren);
@@ -121,6 +191,7 @@ static const char *launcher_screen(LGame g[LGAMES], int *fullscreen, int scale) 
 }
 
 int main(int argc, char **argv) {
+    { char cp[LPATH]; controls_cfg_file(cp); controls_load(&g_ctl, cp); }   /* build 59: custom controls (defaults if no file) */
 #ifdef SDL_MAIN_HANDLED
     SDL_SetMainReady();   /* cross-built Windows exe: plain main() without SDL2main */
 #endif
@@ -211,30 +282,27 @@ int main(int argc, char **argv) {
             } else if (e.type == SDL_CONTROLLERDEVICEADDED && !pad) pad = SDL_GameControllerOpen(e.cdevice.which);
         }
         const Uint8 *k = SDL_GetKeyboardState(NULL);
-        uint32_t keys = 0;
-        if (k[SDL_SCANCODE_X] || k[SDL_SCANCODE_SPACE]) keys |= 1;
-        if (k[SDL_SCANCODE_Z]) keys |= 2;
-        if (k[SDL_SCANCODE_RSHIFT] || k[SDL_SCANCODE_BACKSPACE]) keys |= 4;
-        if (k[SDL_SCANCODE_RETURN]) keys |= 8;
-        if (k[SDL_SCANCODE_RIGHT]) keys |= 16;
-        if (k[SDL_SCANCODE_LEFT]) keys |= 32;
-        if (k[SDL_SCANCODE_UP]) keys |= 64;
-        if (k[SDL_SCANCODE_DOWN]) keys |= 128;
-        if (k[SDL_SCANCODE_S]) keys |= 256;
-        if (k[SDL_SCANCODE_A]) keys |= 512;
-        if (pad) {
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A)) keys |= 1;
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B) || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_X)) keys |= 2;
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)) keys |= 4;
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START)) keys |= 8;
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) keys |= 16;
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_LEFT)) keys |= 32;
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_UP)) keys |= 64;
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN)) keys |= 128;
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) keys |= 256;
-            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) keys |= 512;
-            int ax = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX), ay = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY);
-            if (ax > 12000) keys |= 16; if (ax < -12000) keys |= 32; if (ay > 12000) keys |= 128; if (ay < -12000) keys |= 64;
+        uint32_t keys = controls_keys(&g_ctl, sdl_key_down, sdl_pad_down, pad);   /* build 59: custom bindings (controls.cfg) */
+        if (SA_ENV_FLAG("SA_CONTROLS_OLD")) {                                     /* the fixed mapping of builds <= 58 */
+            keys = 0;
+            if (k[SDL_SCANCODE_X] || k[SDL_SCANCODE_SPACE]) keys |= 1; if (k[SDL_SCANCODE_Z]) keys |= 2;
+            if (k[SDL_SCANCODE_RSHIFT] || k[SDL_SCANCODE_BACKSPACE]) keys |= 4; if (k[SDL_SCANCODE_RETURN]) keys |= 8;
+            if (k[SDL_SCANCODE_RIGHT]) keys |= 16; if (k[SDL_SCANCODE_LEFT]) keys |= 32; if (k[SDL_SCANCODE_UP]) keys |= 64; if (k[SDL_SCANCODE_DOWN]) keys |= 128;
+            if (k[SDL_SCANCODE_S]) keys |= 256; if (k[SDL_SCANCODE_A]) keys |= 512;
+            if (pad) {
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A)) keys |= 1;
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B) || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_X)) keys |= 2;
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)) keys |= 4;
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START)) keys |= 8;
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) keys |= 16;
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_LEFT)) keys |= 32;
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_UP)) keys |= 64;
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN)) keys |= 128;
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) keys |= 256;
+                if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) keys |= 512;
+                int ax = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX), ay = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY);
+                if (ax > 12000) keys |= 16; if (ax < -12000) keys |= 32; if (ay > 12000) keys |= 128; if (ay < -12000) keys |= 64;
+            }
         }
         gba_set_keys(&g, menu ? 0 : keys);
 

@@ -34,6 +34,7 @@ typedef struct {
     unsigned zoom;         /* wide only: layers that hold one single-screen picture with no art beyond it (drawn scaled to the view, fit mode U) */
     unsigned nzoom;        /* wide only (build 51): layers whose art ends just past the rows the GBA screen shows (SA3 hubs, Chaos Angel
                               outdoor): the GBA's own 160 lines of the layer are drawn scaled 1.5x to the 240-line view (fit mode N) */
+    unsigned nclip;        /* wide only (build 59): layers drawn 1:1 but only inside the GBA screen's 240x160 rectangle (fit mode C) */
     int f3h;               /* BG3's whole-layer HOFS (gBgScrollRegs[3][0] as this evaluation would set it): SA3 water rows above the surface */
 } Out;
 
@@ -211,7 +212,10 @@ static void sa1_z7a2(Out *o) {                   /* Cosmic Angel act 2: Earth + 
 
 /* ======================================== Sonic Advance 2 ================================================================= */
 static uint32_t ms2(void) { return U32(A_player + O_ms); }
-static int goal_sa2(void) { return (ms2() & GOAL) && U8(A_rings) >= 7; }
+/* gSpecialRingCount >= SPECIAL_STAGE_REQUIRED_SP_RING_COUNT. Build 59: the count is read from the game's own `cmp r0,#N-1` at
+ * 0x0801c838 (Leaf Forest's goal check): 7 in the retail ROMs, 5 in the Sonic Advance 2 SP hack. SA_RINGREQ_OLD=1 restores the fixed 7. */
+static int sa2_ring_req = 7;
+static int goal_sa2(void) { return (ms2() & GOAL) && U8(A_rings) >= sa2_ring_req; }
 
 /* Leaf Forest (build 52): both background maps hold art in rows 0..239 only (rows 240..255: a blue / lime strip of other tiles). The GBA
  * never reaches them; the 240-line view did with the camera low (the blue blocks at the bottom of the screen). BG0 (the checkered hills, no
@@ -510,6 +514,11 @@ static void sa3_hub_2_30(Out *o) { int v = o->cy >> 5; if (v < 0) v = 0; if (v >
 static void sa3_hub_6(Out *o) { fill(o, 3, (o->cx >> 6) & 0xFF, 0); hubzoom(o); }
 static void sa3_hub_5(Out *o) { fill(o, 3, 0, 0); hubzoom(o); }
 static void sa3_zero3(Out *o) { fill(o, 3, 0, 0); }
+/* Build 59: Chao Playground (level 11, sub_80512F4): BG0 (the "ZONE n / CHAO COUNT" sign) fixed at (0,-16), BG3 sky at (0,0). Both maps
+ * hold art only for what the GBA screen shows. 1:1 in the wide view, BG3 showed junk rows above the sky and BG0's 256-px map wrapped (a cut-off
+ * second sign at the left). BG3: fit mode N like the hubs. BG0: 1:1 on the ROM's own registers, clipped to the GBA screen rectangle (fit mode C),
+ * because the sign's digits and gem are sprites placed against it. SA_CHAOPG_OLD=1: build 58 (no program, ROM lines 1:1). */
+static void sa3_chaopg(Out *o) { fill(o, 3, 0, 0); if (o->wide) { o->nzoom |= 8; o->nclip |= 1; } }   /* BG0 stays on the ROM's registers (sprites line up) */
 static void sa3_bonusE(Out *o) { int z = U8(A_mode + 9);   /* gStageData.zone */ fill(o, 3, 0, z == 4 ? (o->cy >> 3) + (o->cy >> 4) : 0); }
 
 /* ======================================== registration =================================================================== */
@@ -560,6 +569,9 @@ void bgprog_select_rom(GBA *g) {
         A_cam = 0x03005960; A_time = 0x03005590; A_scroll = 0x03002830; A_player = 0x030059e0; A_rings = 0x030054f4; A_mode = 0x030054cc;
         A_coll = 0x030059c8; A_level = 0x030055b4; A_boss = 0x030055b0; A_water = 0x03005660; A_sine = 0x08097aa4;
         A_s408 = 0x03000408; A_s40a = 0x0300040a; T_b20 = 0x080d5b20; T_c62 = 0x080d5c62; T_ca2 = 0x080d5ca2;
+        sa2_ring_req = 7;
+        if (!SA_ENV_FLAG("SA_RINGREQ_OLD") && g->rom_size > 0x1c83a) { uint16_t c = (uint16_t)(g->rom[0x1c838] | g->rom[0x1c839] << 8);
+            if ((c & 0xFF00) == 0x2800 && (c & 0xFF) >= 1 && (c & 0xFF) <= 9) sa2_ring_req = (c & 0xFF) + 1; }      /* cmp r0,#imm */
         O_ms = 32; O_spd = 20; O_u99 = 153; O_c20 = 32; O_c24 = 36; O_c50 = 80; O_pxw = 28; O_pxh = 32; camw = 4;
         reg(0x0801c818, sa2_z1, "SA2 Leaf Forest"); reg(0x0801c94c, sa2_z2, "SA2 Hot Crater"); reg(0x0801cbe8, sa2_z3, "SA2 Music Plant");
         reg(0x0801cdf0, sa2_z4, "SA2 Ice Paradise"); reg(0x0801cf60, sa2_z5, "SA2 Sky Canyon"); reg(0x0801d534, sa2_z6, "SA2 Techno Base");
@@ -579,9 +591,10 @@ void bgprog_select_rom(GBA *g) {
             {0x08051558, sa3_z7a1, "SA3 Chaos Angel 1"}, {0x080515A0, sa3_z7a2, "SA3 Chaos Angel 2"}, {0x08050E78, sa3_z7a3, "SA3 Chaos Angel 3"},
             {0x0805130C, sa3_hub_4_20, "SA3 hub 1"}, {0x08051344, sa3_hub_4_20, "SA3 hub 2"}, {0x0805137C, sa3_hub_2_30, "SA3 hub 3"},
             {0x080513B4, sa3_hub_2_30, "SA3 hub 4"}, {0x080513EC, sa3_hub_5, "SA3 hub 5"}, {0x080513FC, sa3_hub_6, "SA3 hub 6"},
-            {0x08051418, sa3_hub_6, "SA3 hub 7"}, {0x0805129C, sa3_zero3, "SA3 bonus capsule"}, {0x080512AC, sa3_bonusE, "SA3 bonus enemies"},
+            {0x08051418, sa3_hub_6, "SA3 hub 7"}, {0x080512F4, sa3_chaopg, "SA3 Chao Playground"}, {0x0805129C, sa3_zero3, "SA3 bonus capsule"}, {0x080512AC, sa3_bonusE, "SA3 bonus enemies"},
         };
         for (unsigned k = 0; k < sizeof t3 / sizeof t3[0]; k++) {
+            if (t3[k].f == sa3_chaopg && SA_ENV_FLAG("SA_CHAOPG_OLD")) continue;
             int32_t d = sa3_delta(t3[k].a); if (d == 0x7FFFFFFF) { fprintf(stderr, "[bgprog] %s: not found in this ROM\n", t3[k].n); continue; }
             reg(t3[k].a + d, t3[k].f, t3[k].n);
         }
@@ -810,6 +823,8 @@ unsigned bgprog_zoom(void) { return act.valid ? (act.wide.zoom & frame_mask) : 0
    1.5x moved the screens against their monitors. Those layers fall back to the ROM's registers 1:1, locked to the room. SA_NZOOMCHK_OLD=1. */
 unsigned bgprog_nzoom(GBA *g) { G = g; if (!(hist[0].valid && g->ws_act && (g->frame_count - hist[0].frame <= 2 || !SA_ENV_FLAG("SA_PAUSEBG_OLD")))) return 0;
     return SA_ENV_FLAG("SA_NZOOMCHK_OLD") ? hist[0].wide.nzoom : (hist[0].wide.nzoom & frame_mask); }
+unsigned bgprog_nclip(GBA *g) { G = g; if (!(hist[0].valid && g->ws_act && (g->frame_count - hist[0].frame <= 2 || !SA_ENV_FLAG("SA_PAUSEBG_OLD")))) return 0;
+    return hist[0].wide.nclip; }      /* the routine ran this frame: no self-check needed (the layer is not program-driven) */
 unsigned bgprog_frame(GBA *g, int Ltop, int Lbot) {
     (void)Ltop; (void)Lbot; G = g;
     if (logon < 0) logon = SA_ENV_FLAG("SA_BGLOG");

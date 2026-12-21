@@ -4,9 +4,11 @@
 #define LAUNCHER_H
 #include <stdint.h>
 
-#define LGAMES 4
+#define LGAMES 5
 #define LPATH 1024
-enum { LG_NONE = 0, LG_SA1 = 1, LG_SA2 = 2, LG_SA3 = 3, LG_SP = 4 };
+/* build 59: ids follow the menu order; Sonic Advance 2 SP sits between 2 and 3. launcher.cfg files from build 58 and older (4 games,
+ * no "cfg=2" line) are read with their old rom3/rom4 slots mapped to SA3/SA3 SP. */
+enum { LG_NONE = 0, LG_SA1 = 1, LG_SA2 = 2, LG_SA2SP = 3, LG_SA3 = 4, LG_SP = 5 };
 typedef struct { const char *name, *sub; char path[LPATH]; int found; } LGame;   /* index = id - 1 */
 
 void launcher_init(LGame g[LGAMES]);
@@ -20,6 +22,6 @@ int  launcher_cfg_save(const LGame g[LGAMES], int last, const char *cfg);
 int  launcher_next_ready(const LGame g[LGAMES], int from, int dir);   /* next index with a ROM, or -1 */
 void ui_text(uint32_t *fb, int W, int H, int x, int y, const char *t, uint32_t col, int scale);
 int  ui_text_w(const char *t, int scale);
-int  launcher_load_posters(const char *dir);                     /* dir/poster1..4.bmp (24-bit); returns how many loaded */
+int  launcher_load_posters(const char *dir);                     /* dir/poster1..5.bmp (24-bit); returns how many loaded */
 void launcher_draw(uint32_t *fb, int W, int H, const LGame g[LGAMES], int sel, unsigned frame, const char *msg);
 #endif

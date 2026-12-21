@@ -268,6 +268,7 @@ void bgprog_vblank(GBA *g);
 unsigned bgprog_frame(GBA *g, int Ltop, int Lbot);
 unsigned bgprog_line(GBA *g, int L);
 unsigned bgprog_zoom(void);
+unsigned bgprog_nclip(GBA *g);   /* build 59: layers drawn 1:1 inside the GBA screen rectangle only (fit mode C) */
 unsigned bgprog_nzoom(GBA *g);   /* layers drawn in fit mode N (GBA picture scaled 1.5x) this frame */
 int bgprog_zoom_origin(int b, int *h, int *v);   /* layers to draw scaled (fit mode U) this frame */
 void bgprog_hook(GBA *g, uint32_t pc);
