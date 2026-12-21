@@ -1,5 +1,5 @@
 [README.md](https://github.com/user-attachments/files/36641216/README.md)
-# Sonic Advance Trilogy Wide
+# Sonic Advance Trilogy Widescreen Super Edition
 
 **Sonic Advance, Sonic Advance 2 and Sonic Advance 3** (Game Boy Advance), plus the **Sonic Advance 2 SP** and **Sonic Advance 3 SP** fan hacks, on PC in a **426×240 (16:9) view**: wider *and* taller than the GBA's 240×160. It also has **Super forms for every character in every game**, cheats, custom controls and a five-game launcher, all in one Windows program. Current build: **59**.
 
@@ -34,8 +34,8 @@ The games run from your own cartridge images on an ARM7TDMI interpreter written 
 - **Super Tails, Knuckles, Amy and Cream**, each recoloured:
   - Tails: solar gold
   - Knuckles: hot pink
-  - Amy: Super Sonic's gold ramp
-  - Cream: gold fur
+  - Amy: Super Sonic's gold palette
+  - Cream: orange-gold fur
   
   All four pulse once a second. Eyes turn red in every animation and colour bank.
 - **How to transform:** with 50 rings or more, press B in the air. Super forms unlock with all seven Chaos Emeralds, or straight away with the cheat.
